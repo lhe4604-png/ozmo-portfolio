@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OZMO</title>
+<meta name="claude:search" content="OZMO is the portfolio of Lee Haeun, a graphic designer and illustrator. The main page shows a large red, blue, green and yellow OZMO letter graphic made of dots that scatter and spring back under the cursor; menus lead to poster, editorial, merchandise and design galleries on a black background and a contact page with an animated letter composition and a message form.">
+<style>
+  /* ===== 기본 / 테마 변수 =====
+     home·contact = 흰 배경(기본), works(Poster 등) = body.dark → 검정 배경 + 흰 텍스트 */
+  body { --bg:#fff; --fg:#000; --line:1px solid var(--fg); --ease:cubic-bezier(.2,.7,.2,1); }
+  body.dark { --bg:#000; --fg:#fff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { background:#000; }
+  body {
+    background:var(--bg); color:var(--fg);
+    font-family:"Helvetica Neue", Helvetica, Arial, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    display:flex; flex-direction:column; min-height:100svh;
+  }
+  /* home 은 한 화면에 고정, contact / works 는 아래로 스크롤 */
+  body.v-home { height:100svh; overflow:hidden; }
+  a { color:inherit; text-decoration:none; }
+  :focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+
+  /* ===== 헤더 (sticky: 스크롤해도 상단 유지) ===== */
+  header {
+    display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+    padding:clamp(14px,1.6vw,26px) clamp(16px,2.4vw,34px);
+    position:sticky; top:0; z-index:10; background:var(--bg);
+  }
+  .brand { font-weight:900; font-size:clamp(22px,2.4vw,34px); letter-spacing:.01em; line-height:1; }
+  nav ul.top { list-style:none; display:flex; gap:clamp(20px,3.4vw,48px); }
+  nav .item { position:relative; }
+  nav .label {
+    font:inherit; font-size:clamp(18px,2.2vw,30px); line-height:1.1; background:none; border:0; color:inherit;
+    cursor:pointer; padding:2px 0; display:inline-block; border-bottom:1px solid transparent; transition:border-color .2s;
+  }
+  nav .item:hover .label, nav .item.open .label, nav .item:focus-within .label { border-bottom-color:currentColor; }
+
+  /* 드롭다운: 투명 브리지(padding-top) + 닫힘 지연으로 hover 가 끊기지 않음 */
+  .dd {
+    position:absolute; top:100%; left:-12px; min-width:190px; padding-top:14px;
+    visibility:hidden; opacity:0; transform:translateY(-6px);
+    transition:opacity .3s var(--ease), transform .3s var(--ease), visibility 0s linear .35s;
+  }
+  .dd-in { display:grid; grid-template-rows:0fr; background:var(--bg); transition:grid-template-rows .35s var(--ease); }
+  .dd-in ul { list-style:none; overflow:hidden; min-height:0; border:0 solid var(--fg); }
+  .dd a { display:block; padding:8px 12px; font-size:15px; white-space:nowrap; transition:background .15s, color .15s; }
+  .dd a:hover, .dd a:focus-visible { background:var(--fg); color:var(--bg); }
+  .item:hover .dd, .item:focus-within .dd, .item.open .dd { visibility:visible; opacity:1; transform:none; transition-delay:0s; }
+  .item:hover .dd-in, .item:focus-within .dd-in, .item.open .dd-in { grid-template-rows:1fr; }
+  .item:hover .dd-in ul, .item:focus-within .dd-in ul, .item.open .dd-in ul { border-width:1px; }
+
+  .insta { justify-self:end; width:clamp(30px,3vw,42px); height:clamp(30px,3vw,42px); display:block; transition:transform .25s var(--ease); }
+  .insta:hover { transform:scale(1.12); }
+  .insta svg { width:100%; height:100%; }
+
+  /* ===== 메인 ===== */
+  main { flex:1; position:relative; min-height:0; }
+  #stage { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair; }
+  body:not(.v-home) #stage { display:none; }
+
+  /* ===== Contact: 히어로(글자 모션) + 스크롤 아래 문의 폼 ===== */
+  #contactView { display:none; background:#fff; color:#000; }
+  body.v-contact #contactView { display:block; }
+  body.v-contact footer { position:sticky; bottom:0; background:var(--bg); z-index:9; }   /* 첫 화면 하단에 카피라이트 유지 */
+  #cHero { position:relative; overflow:hidden; }
+  #cStage { position:absolute; isolation:isolate; }               /* 겹침(multiply) 블렌딩을 이 영역 안에서만 */
+  .glyph { position:absolute; left:0; top:0; mix-blend-mode:multiply; transform-origin:50% 50%; will-change:transform, opacity; }
+  .glyph canvas { display:block; width:100%; height:100%; }
+  /* 텍스트 블록: 검정 박스 위에 흰 글자 (박스를 없애려면 background 와 padding 을 지우세요) */
+  #cHero .box { position:absolute; color:#fff; background:#000; padding:.55em .9em .6em;
+    opacity:0; transform:translateY(12px); transition:opacity .6s var(--ease), transform .7s var(--ease); }
+  #cHero .box a:hover { text-decoration:underline; }
+  #cHero .box.left  { left:23.6%; top:41.5%; font-size:clamp(14px,1.45vw,22px); line-height:1.17; }
+  #cHero .box.left b { display:block; font-weight:700; }
+  #cHero .box.right { left:72.2%; top:64.5%; font-size:clamp(10px,.82vw,13px); line-height:1.6; transition-delay:.15s; }
+  #cHero.text-in .box { opacity:1; transform:none; }
+  #cHero.instant .box { transition:none !important; }   /* 텍스트 블록을 애니메이션 없이 즉시 숨길 때 */
+
+  #cForm { display:flex; justify-content:center; padding:clamp(56px,12vh,140px) 5vw 160px; }
+  .cwrap { width:min(680px,100%); opacity:0; transform:translateY(28px); transition:opacity .9s var(--ease), transform 1s var(--ease); }
+  .cwrap.in { opacity:1; transform:none; }
+  .cwrap h2 { font-size:clamp(34px,4.2vw,60px); font-weight:800; line-height:1.1; }
+  .cinfo { margin:.15em 0 clamp(28px,5vh,48px); font-size:clamp(24px,3.7vw,52px); line-height:1.25; }
+  .cinfo a:hover { text-decoration:underline; }
+  #cf label { display:block; font-size:14px; font-weight:600; margin:22px 0 8px; }
+  #cf input, #cf textarea { width:100%; border:1px solid #ddd; border-radius:0; background:#fff; color:#000;
+    font:inherit; font-size:15px; padding:0 14px; height:48px; transition:border-color .2s; }
+  #cf textarea { height:150px; padding:14px; resize:vertical; }
+  #cf input:focus, #cf textarea:focus { outline:none; border-color:#000; }
+  #cf ::placeholder { color:#aaa; }
+  /* Submit: 각진 직사각형 (border-radius:0), 검정 배경 + 흰 글자, 호버 시 반전 */
+  #cf .submit { margin-top:34px; padding:15px 36px; border:1px solid #000; border-radius:0; background:#000; color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; transition:background .2s, color .2s, transform .15s; }
+  #cf .submit:hover { background:#fff; color:#000; }
+  #cf .submit:active { transform:translateY(1px); }
+  #cf .submit:disabled { opacity:.5; cursor:wait; }
+  #formMsg { margin-top:18px; font-size:14px; line-height:1.5; min-height:1.5em; }
+
+  /* ===== Works (Poster 등) ===== */
+  #worksView { display:none; padding:clamp(24px,7vh,80px) 9vw 120px; }
+  body.v-works #worksView { display:block; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  #grid { display:grid; grid-template-columns:repeat(4,1fr); gap:clamp(8px,1vw,14px); align-items:start; }
+  #empty { text-align:center; opacity:.6; padding:20vh 0; display:none; }
+  .card { position:relative; overflow:hidden; cursor:pointer; outline:none; background:#111; transition:transform .5s var(--ease); }
+  .card img { display:block; width:100%; height:auto; transition:filter .5s var(--ease), transform .7s var(--ease); }
+  .card .info {
+    position:absolute; inset:0; padding:22% 8% 0; text-align:center; color:#fff; pointer-events:none;
+    opacity:0; transform:translateY(14px); transition:opacity .45s var(--ease), transform .55s var(--ease);
+  }
+  .info h3 { font-size:clamp(18px,2vw,30px); font-weight:800; line-height:1.1; }
+  .info .year { margin-top:.5em; font-size:clamp(12px,1vw,15px); letter-spacing:.08em; }
+  .info .desc { margin-top:1em; font-size:12px; line-height:1.5; opacity:.8; }
+  /* 호버: 이미지 블러 + 카드 살짝 확대 + 타이틀/연도 등장 */
+  .card:hover, .card:focus-visible { transform:scale(1.04); z-index:3; }
+  .card:hover img, .card:focus-visible img { filter:blur(9px) brightness(.5); transform:scale(1.08); }
+  .card:hover .info, .card:focus-visible .info { opacity:1; transform:none; }
+  @media (hover:none) {                    /* 터치: 탭(포커스)으로 동일 효과 */
+    .card:focus { transform:scale(1.04); z-index:3; }
+    .card:focus img { filter:blur(9px) brightness(.5); transform:scale(1.08); }
+    .card:focus .info { opacity:1; transform:none; }
+  }
+  @media (max-width:1100px) { #grid { grid-template-columns:repeat(3,1fr); } }
+  @media (max-width:760px)  { #grid { grid-template-columns:repeat(2,1fr); } #worksView { padding-left:5vw; padding-right:5vw; } }
+  /* 공통 갤러리 (Editorial / Merchandise / OZMO's Design): 2열 가로형 타일 */
+  #grid.gallery { grid-template-columns:repeat(2,1fr); gap:clamp(14px,1.6vw,26px); }
+  #grid.gallery .card { aspect-ratio:1.69 / 1; }
+  #grid.gallery .card img { height:100%; object-fit:cover; }
+  #grid.gallery .info { padding-top:12%; }
+  @media (max-width:620px) { #grid.gallery { grid-template-columns:1fr; } }
+
+  /* ===== 맨 위로 가기 버튼 (works 공통, 우측 하단 고정) ===== */
+  #toTop {
+    position:fixed; right:clamp(16px,2.4vw,34px); bottom:clamp(16px,2.4vw,34px); z-index:30;
+    width:clamp(48px,4.4vw,64px); height:clamp(48px,4.4vw,64px); border-radius:50%;
+    display:grid; place-items:center; cursor:pointer;
+    background:#222; color:#fff; border:1px solid rgba(255,255,255,.3);
+    background:color-mix(in srgb, var(--bg) 80%, var(--fg) 20%);        /* 페이지 테마(배경/글자색)에 맞춰 자동 */
+    border-color:color-mix(in srgb, var(--fg) 30%, transparent);
+    color:var(--fg);
+    opacity:0; transform:translateY(14px); pointer-events:none;
+    transition:opacity .35s var(--ease), transform .35s var(--ease), background .2s, color .2s;
+  }
+  #toTop.show { opacity:1; transform:none; pointer-events:auto; }
+  #toTop:hover { background:var(--fg); color:var(--bg); }
+  #toTop:active { transform:scale(.94); }
+  #toTop svg { width:42%; height:42%; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  body:not(.v-works) #toTop { display:none; }
+
+  /* ===== 푸터 ===== */
+  footer { padding:clamp(12px,1.6vw,26px) clamp(16px,2.4vw,34px); font-size:clamp(10px,.9vw,13px);
+    display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  #zoomUI { display:flex; gap:4px; font-size:13px; }
+  #zoomUI button { font:inherit; min-width:30px; height:30px; padding:0 8px; background:#fff; color:#000; border:1px solid #000; cursor:pointer; transition:background .15s, color .15s; }
+  #zoomUI button:hover { background:#000; color:#fff; }
+  #zoomUI #zReset { min-width:58px; }
+  body:not(.v-home) #zoomUI { visibility:hidden; }
+
+  /* ===== 컨트롤 패널 / 테스트 업로드 패널 ===== */
+  #panel, #addTool {
+    position:fixed; right:12px; bottom:72px; z-index:20; width:230px; max-width:calc(100vw - 24px);
+    background:#fff; color:#000; border:1px solid #000; font-size:12px;
+  }
+  body:not(.v-home) #panel { display:none; }
+  body:not(.v-works) #addTool { display:none; }
+  #addTool { right:auto; left:12px; bottom:12px; background:#000; color:#fff; border-color:#fff; }
+  summary { cursor:pointer; padding:8px 10px; list-style:none; font-weight:700; display:flex; justify-content:space-between; }
+  summary::-webkit-details-marker { display:none; }
+  summary::after { content:"+"; }
+  details[open] > summary::after { content:"–"; }
+  .pbody { padding:6px 10px 10px; border-top:1px solid currentColor; display:grid; gap:8px; max-height:60svh; overflow:auto; }
+  .pbody label { display:grid; grid-template-columns:1fr auto; gap:2px 8px; }
+  .pbody input[type=range] { grid-column:1/-1; width:100%; accent-color:#000; }
+  .pbody input, .pbody select, .pbody textarea, .pbody button { font:inherit; font-size:11px; }
+  #addTool input[type=text], #addTool input[type=number], #addTool select, #addTool textarea { width:100%; background:#000; color:#fff; border:1px solid #fff; padding:4px; }
+  .pbody button { border:1px solid currentColor; background:transparent; color:inherit; padding:5px; cursor:pointer; }
+  #panel .pbody button:hover { background:#000; color:#fff; }
+  #addTool .pbody button:hover { background:#fff; color:#000; }
+
+  /* ===== 작업물 상세 뷰 (Behance 스타일 세로 스크롤) ===== */
+  #detail { position:fixed; inset:0; z-index:60; background:#000; color:#fff; overflow-y:auto; overscroll-behavior:contain;
+    opacity:0; visibility:hidden; transform:translateY(24px);
+    transition:opacity .4s var(--ease), transform .5s var(--ease), visibility 0s linear .5s; }
+  #detail.open { opacity:1; visibility:visible; transform:none; transition-delay:0s; }
+  body.detail-open { overflow:hidden; }
+  .dbar { position:sticky; top:0; z-index:3; display:flex; justify-content:space-between; align-items:center;
+    padding:clamp(12px,1.4vw,22px) clamp(16px,2.4vw,34px); background:rgba(0,0,0,.82); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+  .dbar button { font:inherit; color:#fff; background:none; border:0; cursor:pointer; transition:opacity .2s, background .2s, color .2s; }
+  #dBack { font-size:clamp(14px,1.3vw,18px); padding:6px 0; }
+  #dBack:hover { opacity:.6; }
+  .dwrap { width:min(1000px, calc(100% - 10vw)); margin:0 auto; padding-bottom:140px; }
+  .dhead { padding:clamp(28px,8vh,90px) 0 clamp(28px,5vh,56px); }
+  #dTitle { font-size:clamp(32px,5vw,72px); font-weight:800; line-height:1.05; }
+  .dmeta { margin-top:1.1em; font-size:13px; letter-spacing:.1em; text-transform:uppercase; opacity:.65; }
+  .ddesc { margin-top:1.4em; max-width:62ch; line-height:1.7; font-size:clamp(14px,1.2vw,17px); opacity:.82; white-space:pre-line; }
+  .ddesc:empty { display:none; }
+  #dList { display:flex; flex-direction:column; }
+  #dList figure { margin:0; opacity:0; transform:translateY(26px); transition:opacity .8s var(--ease), transform .9s var(--ease); }
+  #dList figure.in { opacity:1; transform:none; }
+  #dList img { display:block; width:100%; height:auto; background:#111; }
+  #dList figcaption { padding-top:8px; font-size:12px; opacity:.6; }
+  /* 세부 이미지 추가 UI (ENABLE_LOCAL_TEST_UI 가 false 면 숨김) */
+  .dadd { margin-top:64px; padding:18px; border:1px solid rgba(255,255,255,.25); display:grid; gap:10px; font-size:13px; }
+  .dadd[hidden] { display:none; }
+  .dadd p { font-weight:700; }
+  .dadd input[type=text] { width:100%; padding:8px; background:#000; color:#fff; border:1px solid rgba(255,255,255,.4); font:inherit; border-radius:0; }
+  .dadd .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .dadd button { font:inherit; padding:8px 14px; color:#fff; background:transparent; border:1px solid #fff; cursor:pointer; transition:background .2s, color .2s; }
+  .dadd button:hover { background:#fff; color:#000; }
+  #dMsg { opacity:.7; }
+
+  /* ===== 페이지 전환용 검정 페이드 ===== */
+  #fade { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; z-index:100; transition:opacity .3s ease; }
+  #fade.on { opacity:1; pointer-events:auto; }
+
+  @media (max-width:700px) {
+    #cHero .box.left  { left:6%; top:38%; }
+    #cHero .box.right { left:auto; right:5%; top:70%; }
+  }
+</style>
+</head>
+<body class="v-home">
+
+<header>
+  <nav aria-label="메인 메뉴"><ul class="top" id="menu"></ul></nav>
+  <a class="brand" href="#home" data-route="home">OZMO</a>
+  <!-- 인스타그램: 새 탭으로 열림 -->
+  <a class="insta" href="https://www.instagram.com/ozmo.jpeg/" target="_blank" rel="noopener noreferrer" aria-label="Instagram @ozmo.jpeg">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
+    </svg>
+  </a>
+</header>
+
+<main>
+  <!-- home / contact 공용 도트 캔버스 -->
+  <canvas id="stage" aria-label="OZMO graphic"></canvas>
+
+  <!-- Contact: ① 히어로(글자 모션 + 텍스트)  ② 아래로 스크롤하면 문의 폼 -->
+  <section id="contactView">
+    <div id="cHero">
+      <div id="cStage" aria-hidden="true"></div>
+      <div class="box left">
+        <b>OZMO</b>lee haeun<br>
+        <a href="mailto:lhe6006@gmail.com">lhe6006@gmail.com</a><br>
+        <a href="tel:01020454604">010-2045-4604</a><br>
+        <a href="https://www.instagram.com/ozmo.jpeg/" target="_blank" rel="noopener noreferrer">@ozmo.jpeg</a>
+      </div>
+      <div class="box right">Graphic designer &amp; Illustrator<br>designs and makes things I like<br>And for people..!</div>
+    </div>
+    <div id="cForm">
+      <div class="cwrap" id="cWrap">
+        <h2>Contact to OZMO</h2>
+        <div class="cinfo">
+          <div>lee haeun: graphic designer</div>
+          <div>mail: <a href="mailto:lhe6006@gmail.com">lhe6006@gmail.com</a></div>
+          <div>mobilephone: <a href="tel:01020454604">010-2045-4604</a></div>
+          <div>instagram: <a href="https://www.instagram.com/ozmo.jpeg/" target="_blank" rel="noopener noreferrer">@ozmo.jpeg</a></div>
+        </div>
+        <form id="cf">
+          <label for="fName">Name *</label>
+          <input id="fName" name="name" type="text" placeholder="Your Name..." required autocomplete="name">
+          <label for="fEmail">Email Address *</label>
+          <input id="fEmail" name="email" type="email" placeholder="Your Email Address..." required autocomplete="email">
+          <label for="fMsg">Message *</label>
+          <textarea id="fMsg" name="message" placeholder="Your Message..." required></textarea>
+          <button class="submit" type="submit">Submit</button>
+          <p id="formMsg" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- works 화면 (Poster / Editorial / Merchandise) -->
+  <section id="worksView">
+    <h1 class="sr" id="worksTitle">Works</h1>
+    <div id="grid"></div>
+    <p id="empty">아직 등록된 작업물이 없어요.</p>
+  </section>
+</main>
+
+<footer>
+  <span>© Lee Haeun_OZMO. All rights reserved.</span>
+  <div id="zoomUI" role="group" aria-label="그래픽 확대/축소">
+    <button id="zOut" type="button" aria-label="축소">−</button>
+    <button id="zReset" type="button" aria-label="100%로 되돌리기">100%</button>
+    <button id="zIn" type="button" aria-label="확대">+</button>
+  </div>
+</footer>
+
+<!-- Displace 컨트롤 패널 (home / contact) -->
+<details id="panel">
+  <summary>Displace controls</summary>
+  <div class="pbody">
+    <label>Strength <output data-for="strength"></output><input type="range" id="strength" min="0" max="60" step="1" value="22"></label>
+    <label>Radius <output data-for="radius"></output><input type="range" id="radius" min="30" max="400" step="5" value="170"></label>
+    <label>Dot size <output data-for="dotSize"></output><input type="range" id="dotSize" min="1" max="14" step="0.5" value="10.5"></label>
+    <label>Grid gap <output data-for="gap"></output><input type="range" id="gap" min="3" max="16" step="1" value="9"></label>
+    <label>Swirl (휘어짐) <output data-for="swirl"></output><input type="range" id="swirl" min="0" max="1" step="0.05" value="0.35"></label>
+    <label>Spring (복원력) <output data-for="spring"></output><input type="range" id="spring" min="0.01" max="0.3" step="0.01" value="0.08"></label>
+    <label>Damping (관성) <output data-for="damping"></output><input type="range" id="damping" min="0.6" max="0.97" step="0.01" value="0.86"></label>
+    <label>Zoom scatter (확대 시 흩어짐) <output data-for="zoomScatter"></output><input type="range" id="zoomScatter" min="0" max="2" step="0.05" value="1"></label>
+    <label style="display:block">내 이미지 테스트 (home)<input type="file" id="file" accept="image/*"></label>
+    <button id="reset" type="button">기본 그래픽으로 되돌리기</button>
+  </div>
+</details>
+
+<!-- 로컬 테스트용 작업물 추가 UI (works 화면). 끄려면 JS 의 ENABLE_LOCAL_TEST_UI = false -->
+<details id="addTool">
+  <summary>+ 작업물 추가 (로컬 테스트)</summary>
+  <div class="pbody">
+    <input type="file" id="addFile" accept="image/*" multiple>
+    <input type="text" id="addTitle" placeholder="제목 (비우면 파일명)">
+    <input type="number" id="addYear" placeholder="연도">
+    <select id="addCat"></select>
+    <textarea id="addDesc" rows="2" placeholder="설명 (선택)"></textarea>
+    <button id="addBtn" type="button">추가해서 미리보기</button>
+    <button id="copyBtn" type="button">PROJECTS JSON 복사</button>
+  </div>
+</details>
+
+<!-- 작업물 상세 뷰 (카드 클릭 시 열림 / Esc·X·뒤로 가기로 닫힘) -->
+<div id="detail" role="dialog" aria-modal="true" aria-labelledby="dTitle" aria-hidden="true">
+  <div class="dbar">
+    <button id="dBack" type="button">← <span id="dBackLabel">Back</span></button>
+  </div>
+  <div class="dwrap">
+    <div class="dhead">
+      <h2 id="dTitle"></h2>
+      <p class="dmeta" id="dMeta"></p>
+      <p class="ddesc" id="dDesc"></p>
+    </div>
+    <div id="dList"></div>
+    <div class="dadd" id="dAdd" hidden>
+      <p>+ 세부 이미지 추가 (로컬 테스트)</p>
+      <input type="file" id="dFile" accept="image/*" multiple>
+      <input type="text" id="dUrl" placeholder="이미지 URL 또는 경로 (https://... / images/a.jpg)">
+      <input type="text" id="dCap" placeholder="캡션 (선택)">
+      <div class="row">
+        <button id="dAddBtn" type="button">세로 리스트 끝에 추가</button>
+        <button id="dCopy" type="button">PROJECTS JSON 복사</button>
+        <span id="dMsg" role="status"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- works 공통: 맨 위로 가기 -->
+<button id="toTop" type="button" aria-label="맨 위로 가기">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
+</button>
+
+<div id="fade"></div>
+
+<!-- (선택) 작업물 데이터를 별도 파일로 관리하려면 아래 주석을 풀고 projects.js 에
+     window.PROJECTS = [ {...}, ... ]; 형태로 작성하세요. 있으면 이 파일의 기본 PROJECTS 대신 사용됩니다. -->
+<!-- <script src="projects.js"></script> -->
+
+<script>
+/* =====================================================
+   0. 설정 (자주 바꾸는 값)
+   ===================================================== */
+
+// 홈 중앙 그래픽 이미지 경로. 비우면 기본 OZMO 그래픽(캔버스) 사용.
+const IMAGE_SRC = "";
+
+// 상단 메뉴. items 가 있으면 호버 드롭다운, route 만 있으면 클릭 즉시 이동.
+// route: "home" | "contact" | WORK_ROUTES 의 키
+const MENU = [
+  { label: "works", items: [
+      { label: "Poster",         route: "poster" },
+      { label: "Editorial",      route: "editorial" },
+      { label: "Merchandise",    route: "merchandise" },
+      { label: "OZMO's Design", route: "design" },       // 독립 작업물 페이지 (메인 도트 그래픽은 로고 OZMO 클릭)
+  ]},
+  { label: "contact", route: "contact" },                // 호버 메뉴 없음, 클릭 시 바로 Contact
+];
+
+// works 하위 화면: route → PROJECTS 의 category 값
+const WORK_ROUTES = { poster: "Poster", editorial: "Editorial", merchandise: "Merchandise", design: "OZMO's Design" };
+// 포스터형 레이아웃(4열, 원본 비율)을 쓸 route. 나머지는 모두 공통 갤러리 레이아웃(2열 가로형)
+const POSTER_LAYOUT_ROUTES = ["poster"];
+
+// 확대(+) 시 이 배율을 넘으면 도트가 흩어지며 검정 → Poster 화면으로 전환
+const ZOOM_TRIGGER = 2.6;
+const ZOOM_MAX = 4;
+const ZOOM_TARGET_ROUTE = "poster";
+
+// 로컬 테스트용 작업물 추가 패널 켜기/끄기
+const ENABLE_LOCAL_TEST_UI = true;
+
+// JSON 으로 내보낼 때 업로드한 이미지 파일이 있을 폴더 (파일명은 원본 그대로 사용)
+const EXPORT_IMAGE_DIR = "posters/";
+// 작업물 상세 뷰에서 세부 이미지 사이의 간격(px). 0 = 틈 없이 이어 붙이기
+const DETAIL_IMAGE_GAP = 16;
+
+// 그래픽 색(빨강/파랑/초록/노랑) 및 화면 채움 비율
+// 그래픽 4색 (O=레드, Z=블루, M=그린, O=옐로우) — 여기 값만 바꾸면 전체 그래픽 색이 바뀜
+const FALLBACK_COLORS = ["#ee2424", "#0033a5", "#00561d", "#ffe000"];
+const FILL = 0.98;
+
+/* =====================================================
+   1. 작업물 데이터 — 여기만 고치면 Poster 화면에 반영됩니다
+   -----------------------------------------------------
+   title       제목 (호버 시 표시)
+   year        연도 (호버 시 표시)
+   category    "Poster" | "Editorial" | "Merchandise" | "OZMO's Design"  (WORK_ROUTES 의 값과 동일)
+   image       이미지 경로/URL. 예) "posters/le-mepris-1.jpg"  (비우거나 로드 실패 시 자동 플레이스홀더)
+   description 설명 (선택)
+   detailImages 상세 뷰(클릭 시 열림)에 세로로 이어 보여줄 이미지 배열 (선택)
+               [{ src:"images/mockup-1.jpg", caption:"Mockup" }, ...]
+               비워두면 대표 image 한 장만 보여줍니다. src 를 비우면 회색 플레이스홀더.
+   * 아래 항목은 샘플입니다. 실제 이미지를 posters/ 폴더에 넣고 image 경로만 채우세요.
+   ===================================================== */
+const DEFAULT_PROJECTS = [
+  { title:"Le Mépris", year:1963, category:"Poster", image:"", description:"A film by Jean-Luc Godard — Poster 01",
+    detailImages:[ { src:"", caption:"Main poster" }, { src:"", caption:"Alternate colorway" },
+                   { src:"", caption:"Detail cut" },  { src:"", caption:"Process sketch" } ] },
+  { title:"Le Mépris", year:1963, category:"Poster", image:"", description:"A film by Jean-Luc Godard — Poster 02" },
+  { title:"Le Mépris", year:1963, category:"Poster", image:"", description:"A film by Jean-Luc Godard — Poster 03" },
+  { title:"Le Mépris", year:1963, category:"Poster", image:"", description:"A film by Jean-Luc Godard — Poster 04" },
+  { title:"Heaven Knows What", year:2014, category:"Poster", image:"", description:"A film by Josh and Benny Safdie — Poster 01" },
+  { title:"Heaven Knows What", year:2014, category:"Poster", image:"", description:"A film by Josh and Benny Safdie — Poster 02" },
+  { title:"John Waters", year:2026, category:"Poster", image:"", description:"Retrospective poster" },
+  { title:"Untitled", year:2026, category:"Poster", image:"", description:"" },
+  // ---- Editorial / Merchandise / OZMO's Design: 공통 갤러리. image 를 비우면 회색 가로형 플레이스홀더 ----
+  { title:"Editorial 01", year:2026, category:"Editorial", image:"", description:"Sample",
+    detailImages:[ { src:"", caption:"Cover" }, { src:"", caption:"Spread 01" }, { src:"", caption:"Spread 02" } ] },
+  { title:"Editorial 02", year:2026, category:"Editorial", image:"", description:"Sample" },
+  { title:"Editorial 03", year:2025, category:"Editorial", image:"", description:"Sample" },
+  { title:"Editorial 04", year:2025, category:"Editorial", image:"", description:"Sample" },
+  { title:"Editorial 05", year:2025, category:"Editorial", image:"", description:"Sample" },
+  { title:"Editorial 06", year:2024, category:"Editorial", image:"", description:"Sample" },
+  { title:"Merchandise 01", year:2026, category:"Merchandise", image:"", description:"Sample" },
+  { title:"Merchandise 02", year:2026, category:"Merchandise", image:"", description:"Sample" },
+  { title:"Merchandise 03", year:2025, category:"Merchandise", image:"", description:"Sample" },
+  { title:"Merchandise 04", year:2025, category:"Merchandise", image:"", description:"Sample" },
+  { title:"Design 01", year:2026, category:"OZMO's Design", image:"", description:"Sample" },
+  { title:"Design 02", year:2026, category:"OZMO's Design", image:"", description:"Sample" },
+  { title:"Design 03", year:2025, category:"OZMO's Design", image:"", description:"Sample" },
+  { title:"Design 04", year:2025, category:"OZMO's Design", image:"", description:"Sample" },
+  { title:"Design 05", year:2025, category:"OZMO's Design", image:"", description:"Sample" },
+  { title:"Design 06", year:2024, category:"OZMO's Design", image:"", description:"Sample" },
+];
+// projects.js 를 불러왔다면 그 데이터를, 아니면 위 기본 데이터를 사용
+const PROJECTS = (Array.isArray(window.PROJECTS) && window.PROJECTS.length) ? window.PROJECTS : DEFAULT_PROJECTS;
+
+/* =====================================================
+   2. 헤더 메뉴 렌더링
+   ===================================================== */
+const menuEl = document.getElementById("menu");
+MENU.forEach(group => {
+  const li = document.createElement("li");
+  li.className = "item";
+  if (group.items) {
+    li.innerHTML = `<button class="label" type="button" aria-haspopup="true">${group.label}</button>
+      <div class="dd"><div class="dd-in"><ul>
+        ${group.items.map(i => `<li><a href="#${i.route}" data-route="${i.route}">${i.label}</a></li>`).join("")}
+      </ul></div></div>`;
+    // 터치 기기: hover 가 없으므로 클릭으로 열고 닫기
+    li.querySelector(".label").addEventListener("click", e => {
+      const was = li.classList.contains("open");
+      document.querySelectorAll(".item.open").forEach(x => x.classList.remove("open"));
+      if (!was) li.classList.add("open");
+      e.stopPropagation();
+    });
+  } else {
+    // 하위 메뉴 없음: 클릭 즉시 이동
+    li.innerHTML = `<a class="label" href="#${group.route}" data-route="${group.route}">${group.label}</a>`;
+  }
+  menuEl.appendChild(li);
+});
+document.addEventListener("click", () => document.querySelectorAll(".item.open").forEach(x => x.classList.remove("open")));
+// data-route 링크는 모두 페이드 전환으로 이동
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[data-route]");
+  if (!a) return;
+  e.preventDefault();
+  if (document.activeElement) document.activeElement.blur();
+  go(a.dataset.route);
+});
+
+/* =====================================================
+   3. 도트 Displace 캔버스 (home / contact 공용)
+   ===================================================== */
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+const main = document.querySelector("main");
+const P = { strength:22, radius:170, dotSize:10.5, gap:9, swirl:0.35, spring:0.08, damping:0.86, zoomScatter:1 };
+
+let W = 0, H = 0, DPR = 1;
+let sourceImage = null;       // 사용자 이미지 (없으면 기본 그래픽)
+let dots = [];
+const mouse = { x:-9999, y:-9999, vx:0, vy:0, active:false };
+let current = "home";         // 현재 화면(route)
+const isCanvasView = () => current === "home";   // 도트 캔버스는 home 에서만 사용
+
+/* 3-1. 장면 정의: 글자 박스(x,y,w,h = 장면 좌표), rot = 회전(도). 마음대로 수정 가능 */
+const [RED, BLUE, GREEN, YELLOW] = FALLBACK_COLORS;
+const SCENES = {
+  home: { w:1380, h:1089, letters:[
+    { ch:"O", x:0,   y:162, w:465, h:818, c:RED },
+    { ch:"Z", x:262, y:169, w:398, h:787, c:BLUE },
+    { ch:"M", x:525, y:0,   w:691, h:787, c:GREEN },
+    { ch:"O", x:916, y:271, w:464, h:818, c:YELLOW },
+  ]},
+  // Contact 히어로(글자 모션)의 최종 구도. 앞 4개 = 왼쪽 묶음, 뒤 4개 = 오른쪽 묶음
+  contact: { w:1335, h:673, letters:[
+    { ch:"O", x:109, y:234, w:287, h:504, c:RED,    rot:90 },
+    { ch:"Z", x:225, y:51,  w:245, h:483, c:BLUE,   rot:90 },
+    { ch:"M", x:265, y:102, w:426, h:484, c:GREEN },
+    { ch:"O", x:450, y:0,   w:287, h:504, c:YELLOW },
+    { ch:"Z", x:968, y:0,   w:261, h:514, c:BLUE },
+    { ch:"O", x:855, y:93,  w:306, h:537, c:RED },
+    { ch:"M", x:851, y:119, w:453, h:516, c:GREEN,  rot:-90 },
+    { ch:"O", x:989, y:135, w:303, h:538, c:YELLOW },
+  ]},
+};
+
+function drawSource(g, w, h) {
+  g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+  if (sourceImage) {
+    const s = Math.min(w * FILL / sourceImage.width, h * FILL / sourceImage.height);
+    const iw = sourceImage.width * s, ih = sourceImage.height * s;
+    g.drawImage(sourceImage, (w - iw) / 2, (h - ih) / 2, iw, ih);
+    return;
+  }
+  const sc = SCENES.home;
+  const k = Math.min(w * FILL / sc.w, h * FILL / sc.h);
+  const ox = (w - sc.w * k) / 2, oy = (h - sc.h * k) / 2;
+  g.font = '900 200px "Arial Black", "Helvetica Neue", Impact, sans-serif';
+  g.textAlign = "left"; g.textBaseline = "alphabetic";
+  g.globalCompositeOperation = "multiply";
+  for (const L of sc.letters) {
+    const m = g.measureText(L.ch);
+    const abl = m.actualBoundingBoxLeft, abr = m.actualBoundingBoxRight, asc = m.actualBoundingBoxAscent, dsc = m.actualBoundingBoxDescent;
+    g.save();
+    g.translate(ox + (L.x + L.w / 2) * k, oy + (L.y + L.h / 2) * k);   // 박스 중심으로 이동
+    g.rotate((L.rot || 0) * Math.PI / 180);
+    g.scale(L.w * k / (abl + abr), L.h * k / (asc + dsc));             // 글자를 박스에 맞춰 늘림
+    g.fillStyle = L.c;
+    g.fillText(L.ch, -(abr - abl) / 2, -(dsc - asc) / 2);              // 글리프 중심을 원점에 맞춤
+    g.restore();
+  }
+  g.globalCompositeOperation = "source-over";
+}
+
+function buildDots() {
+  if (W < 10 || H < 10) return;
+  const off = document.createElement("canvas");
+  off.width = Math.floor(W); off.height = Math.floor(H);
+  const g = off.getContext("2d", { willReadFrequently: true });
+  drawSource(g, off.width, off.height);
+  const data = g.getImageData(0, 0, off.width, off.height).data;
+  dots = [];
+  const gap = P.gap;
+  for (let y = gap / 2; y < off.height; y += gap) {
+    for (let x = gap / 2; x < off.width; x += gap) {
+      const i = (Math.floor(y) * off.width + Math.floor(x)) * 4;
+      const r = data[i], gr = data[i+1], b = data[i+2], a = data[i+3];
+      if (a < 40 || (r > 240 && gr > 240 && b > 240)) continue;
+      // 확대 시 흩어질 방향: 중심에서 바깥(70%) + 랜덤(60%), 거리는 도트마다 다름
+      let rdx = x - W / 2, rdy = y - H / 2;
+      const rl = Math.hypot(rdx, rdy) || 1; rdx /= rl; rdy /= rl;
+      const ang = Math.random() * 6.2832, m = 0.25 + 0.75 * Math.random();
+      dots.push({ hx:x, hy:y, x, y, vx:0, vy:0, c:`rgb(${r},${gr},${b})`,
+        sx:(rdx * 0.7 + Math.cos(ang) * 0.6) * m, sy:(rdy * 0.7 + Math.sin(ang) * 0.6) * m });
+    }
+  }
+}
+
+function resize() {
+  if (!isCanvasView()) return;
+  const r = main.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = r.width; H = r.height;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  buildDots();
+}
+new ResizeObserver(resize).observe(main);
+
+/* 포인터 */
+canvas.addEventListener("pointermove", e => {
+  const r = canvas.getBoundingClientRect();
+  const nx = e.clientX - r.left, ny = e.clientY - r.top;
+  if (mouse.active) { mouse.vx = nx - mouse.x; mouse.vy = ny - mouse.y; }
+  mouse.x = nx; mouse.y = ny; mouse.active = true;
+});
+const release = () => { mouse.active = false; mouse.vx = mouse.vy = 0; };
+canvas.addEventListener("pointerleave", release);
+canvas.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") release(); });
+canvas.addEventListener("pointercancel", release);
+
+/* =====================================================
+   4. 페이지 내부 줌 (휠 / 버튼 / 키보드) + 임계치 도달 시 Poster 전환
+   ===================================================== */
+const view = { s:1, tx:0, ty:0 }, goal = { s:1, tx:0, ty:0 };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const canZoom = () => current === "home" && !busy;
+
+function zoomAt(factor, px, py) {
+  if (!canZoom()) return;
+  const ns = clamp(goal.s * factor, 1, ZOOM_MAX), k = ns / goal.s;
+  goal.tx = clamp(px - (px - goal.tx) * k, W - W * ns, 0);
+  goal.ty = clamp(py - (py - goal.ty) * k, H - H * ns, 0);
+  goal.s = ns;
+}
+function zoomReset(hard) {
+  goal.s = 1; goal.tx = goal.ty = 0;
+  if (hard) { view.s = 1; view.tx = view.ty = 0; }
+}
+canvas.addEventListener("wheel", e => {
+  if (e.ctrlKey || !canZoom()) return;        // Ctrl+휠/핀치 = 브라우저 줌
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+}, { passive:false });
+document.getElementById("zIn").onclick    = () => zoomAt(1.4,   W / 2, H / 2);
+document.getElementById("zOut").onclick   = () => zoomAt(1/1.4, W / 2, H / 2);
+document.getElementById("zReset").onclick = () => canZoom() && zoomReset();
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (e.key === "+" || e.key === "=") zoomAt(1.4, W / 2, H / 2);
+  else if (e.key === "-" || e.key === "_") zoomAt(1/1.4, W / 2, H / 2);
+  else if (e.key === "0" && canZoom()) zoomReset();
+});
+
+// 브라우저 줌 감지 (페이지를 연 시점을 100% 로 기준)
+const BASE_DPR = window.devicePixelRatio || 1;
+const getZoom = () => ((window.devicePixelRatio || 1) / BASE_DPR) * (window.visualViewport ? window.visualViewport.scale : 1);
+
+/* =====================================================
+   5. 애니메이션 루프
+   ===================================================== */
+let boost = 0, boostTarget = 0;   // 전환 중 추가로 흩어지는 정도
+
+function tick() {
+  requestAnimationFrame(tick);
+  if (!isCanvasView() || W < 10) return;     // works 화면에서는 캔버스 연산 중지
+
+  for (const k of ["s", "tx", "ty"]) {
+    view[k] += (goal[k] - view[k]) * 0.16;
+    if (Math.abs(goal[k] - view[k]) < 0.0005) view[k] = goal[k];
+  }
+  boost += (boostTarget - boost) * 0.06;
+  // 임계치 이상 확대되면 Poster 로 전환 시작
+  if (current === "home" && !busy && view.s >= ZOOM_TRIGGER) go(ZOOM_TARGET_ROUTE, true);
+
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.setTransform(DPR * view.s, 0, 0, DPR * view.s, DPR * view.tx, DPR * view.ty);
+
+  mouse.vx *= 0.85; mouse.vy *= 0.85;
+  const mx = (mouse.x - view.tx) / view.s, my = (mouse.y - view.ty) / view.s;
+  const mvx = mouse.vx / view.s, mvy = mouse.vy / view.s, mSpeed = Math.hypot(mvx, mvy);
+  const R = P.radius / view.s, R2 = R * R;
+  const half = P.dotSize / 2;
+
+  // 흩어짐 = (브라우저 줌 × 페이지 줌) + 전환 부스트. 100% 이하는 0 → 원래 모습
+  const z = getZoom() * view.s;
+  const sc = Math.sqrt(clamp((z - 1.02) / 1.5, 0, 1));
+  const S = (sc * P.zoomScatter + boost * 1.3) * Math.min(W, H) * 0.9 / view.s;
+  let last = null;
+  ctx.beginPath();
+
+  for (const d of dots) {
+    if (mouse.active) {
+      const dx = d.x - mx, dy = d.y - my, dist2 = dx * dx + dy * dy;
+      if (dist2 < R2 && dist2 > 0.01) {
+        const dist = Math.sqrt(dist2), f = Math.pow(1 - dist / R, 2), nx = dx / dist, ny = dy / dist;
+        d.vx += nx * f * P.strength * 0.35 + mvx * f * P.swirl - ny * f * P.swirl * mSpeed * 0.2;
+        d.vy += ny * f * P.strength * 0.35 + mvy * f * P.swirl + nx * f * P.swirl * mSpeed * 0.2;
+      }
+    }
+    // 스프링: (원래 자리 + 흩어짐 오프셋) 으로 복원
+    d.vx += (d.hx + d.sx * S - d.x) * P.spring;
+    d.vy += (d.hy + d.sy * S - d.y) * P.spring;
+    d.vx *= P.damping; d.vy *= P.damping;
+    d.x += d.vx; d.y += d.vy;
+    if (d.c !== last) { ctx.fill(); ctx.beginPath(); ctx.fillStyle = d.c; last = d.c; }
+    ctx.moveTo(d.x + half, d.y);
+    ctx.arc(d.x, d.y, half, 0, 6.2832);
+  }
+  ctx.fill();
+}
+
+/* =====================================================
+   6. 라우팅 + 검정 페이드 전환
+   ===================================================== */
+const fade = document.getElementById("fade");
+let busy = false, ignoreHash = false;
+const validRoute = k => k === "home" || k === "contact" || k in WORK_ROUTES;
+
+// 화면을 즉시 바꿈 (home / contact / works 계열)
+function show(key) {
+  closeDetail(true);                          // 열려 있던 작업물 상세 뷰는 즉시 닫음
+  cHideText();                                // contact 를 떠나거나 들어올 때 텍스트 블록이 남아 보이지 않게
+  current = key;
+  const isWorks = key in WORK_ROUTES;
+  document.body.classList.remove("v-home", "v-contact", "v-works");
+  document.body.classList.add("v-" + (isWorks ? "works" : key));
+  document.body.classList.toggle("dark", isWorks);
+  document.querySelectorAll(".item.open").forEach(x => x.classList.remove("open"));
+  zoomReset(true); boost = boostTarget = 0; release();
+  cClear();                                   // contact 모션 타이머 정리
+  if (isWorks) {
+    renderWorks(WORK_ROUTES[key], key);
+    document.getElementById("worksTitle").textContent = WORK_ROUTES[key];
+    const ac = document.getElementById("addCat"); if (ac) ac.value = WORK_ROUTES[key];   // 테스트 UI 를 껐다면 없음
+    window.scrollTo(0, 0);
+  } else if (key === "contact") {
+    window.scrollTo(0, 0);
+    contactEnter();
+  } else {
+    resize();
+  }
+  document.title = key === "home" ? "OZMO" : "OZMO — " + key;
+  updateToTop();
+}
+
+// 검정으로 페이드 → 화면 교체 → 페이드 아웃. slow = 확대 전환(도트가 더 오래 흩어짐)
+function go(key, slow = false) {
+  if (!validRoute(key)) key = "home";
+  if (busy || key === current) return;
+  busy = true;
+  fade.style.transitionDuration = slow ? "1s" : ".3s";
+  fade.classList.add("on");
+  if (slow) boostTarget = 1;
+  setTimeout(() => {
+    show(key);
+    if (location.hash !== "#" + key) { ignoreHash = true; location.hash = key; }
+    fade.style.transitionDuration = slow ? ".9s" : ".35s";
+    requestAnimationFrame(() => fade.classList.remove("on"));
+    busy = false;
+  }, slow ? 1150 : 320);
+}
+// 브라우저 뒤로/앞으로 가기
+addEventListener("hashchange", () => {
+  if (ignoreHash) { ignoreHash = false; return; }
+  go(location.hash.slice(1));
+});
+
+/* =====================================================
+   7. Works 그리드 렌더링 (PROJECTS → 카드)
+   ===================================================== */
+const grid = document.getElementById("grid"), emptyEl = document.getElementById("empty");
+
+// 이미지가 없거나 로드 실패 시 쓰는 SVG 플레이스홀더 (2:3 포스터 비율)
+function placeholder(p, i, gallery) {
+  if (gallery) {   // 갤러리형: 회색 가로형(약 1.69:1) 타일
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1690 1000"><rect width="1690" height="1000" fill="#606060"/></svg>');
+  }
+  const bg = FALLBACK_COLORS[i % 4], dark = (i % 4 === 2);
+  const t = String(p.title).replace(/[&<>]/g, "");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600"><rect width="400" height="600" fill="${bg}"/>
+    <circle cx="${120 + (i * 53) % 160}" cy="${150 + (i * 37) % 120}" r="90" fill="${FALLBACK_COLORS[(i + 1) % 4]}" style="mix-blend-mode:multiply"/>
+    <text x="24" y="560" font-family="Arial Black,Arial,sans-serif" font-size="44" font-weight="900" fill="${dark ? "#fff" : "#000"}">${t.slice(0, 14)}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+function renderWorks(category, route) {
+  const gallery = !POSTER_LAYOUT_ROUTES.includes(route);   // Poster 외에는 공통 갤러리 레이아웃
+  grid.className = gallery ? "gallery" : "poster";
+  grid.innerHTML = "";
+  const list = PROJECTS.filter(p => p.category === category);
+  emptyEl.style.display = list.length ? "none" : "block";
+  list.forEach((p, i) => {
+    const card = document.createElement("article");
+    card.className = "card"; card.tabIndex = 0;
+    card.setAttribute("role", "button"); card.setAttribute("aria-label", p.title + " 상세 보기");
+    card.addEventListener("click", () => openDetail(p, card));                     // 클릭 → 상세 뷰
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDetail(p, card); } });
+    const img = new Image();
+    img.alt = p.title; img.loading = "lazy"; img.decoding = "async";
+    img.onerror = () => { img.onerror = null; img.src = placeholder(p, i, gallery); };
+    img.src = p.image || placeholder(p, i, gallery);
+    const info = document.createElement("div"); info.className = "info";
+    const h = document.createElement("h3"); h.textContent = p.title;
+    const y = document.createElement("p"); y.className = "year"; y.textContent = p.year || "";
+    const d = document.createElement("p"); d.className = "desc"; d.textContent = p.description || "";
+    info.append(h, y, d);
+    card.append(img, info);
+    grid.appendChild(card);
+  });
+}
+
+/* =====================================================
+   8. 로컬 테스트용 작업물 추가 UI
+      - 이미지를 골라 미리보기로 추가 (새로고침하면 사라짐)
+      - 'PROJECTS JSON 복사' → 위 DEFAULT_PROJECTS(또는 projects.js)에 붙여넣고,
+        실제 이미지 파일은 posters/ 폴더에 같은 이름으로 넣으면 영구 반영
+   ===================================================== */
+const addTool = document.getElementById("addTool");
+if (!ENABLE_LOCAL_TEST_UI) addTool.remove();
+else {
+  const cat = document.getElementById("addCat");
+  cat.innerHTML = Object.values(WORK_ROUTES).map(c => `<option>${c}</option>`).join("");
+  document.getElementById("addBtn").onclick = () => {
+    const files = [...document.getElementById("addFile").files];
+    if (!files.length) return;
+    const title = document.getElementById("addTitle").value.trim();
+    files.forEach(f => PROJECTS.push({
+      title: title || f.name.replace(/\.[^.]+$/, ""),
+      year: document.getElementById("addYear").value || new Date().getFullYear(),
+      category: cat.value, description: document.getElementById("addDesc").value,
+      image: URL.createObjectURL(f), _file: f.name,           // _file: 내보내기용 원본 파일명
+    }));
+    const route = Object.keys(WORK_ROUTES).find(k => WORK_ROUTES[k] === cat.value);
+    if (route === current) renderWorks(cat.value, route); else go(route);
+  };
+  document.getElementById("copyBtn").onclick = e => copyJSON(e.target);
+}
+
+/* =====================================================
+   8b. Contact 히어로 모션 + 문의 폼
+   -----------------------------------------------------
+   글자 8개(왼쪽 묶음 4 + 오른쪽 묶음 4)를 각각 canvas 로 그려 DOM 요소로 만들고
+   CSS transform 으로 움직입니다. mix-blend-mode:multiply 로 겹침 색이 섞입니다.
+   단계: off(화면 밖) → line(깔끔한 O Z M O 라인업으로 슬라이드 인) → final(겹치고 회전하며 대형 구도 완성)
+   ===================================================== */
+const CONTACT_EMAIL = "lhe6006@gmail.com";
+// 서버로 직접 받고 싶다면 Formspree 등의 엔드포인트 주소를 넣으세요. 비우면 '메일 앱 열기 + 클립보드 복사' 로 동작.
+const FORM_ENDPOINT = "";
+
+const cHero = document.getElementById("cHero"), cStage = document.getElementById("cStage");
+const CS = SCENES.contact;
+// 라인업 단계의 글자 위치 (색상 기준, 원본 이미지 좌표계 1248 x 727)
+const LINEUP = { w:1248, h:727, box:{
+  [RED]:{x:0, y:262, w:263, h:465}, [BLUE]:{x:290, y:0, w:226, h:445},
+  [GREEN]:{x:550, y:204, w:391, h:445}, [YELLOW]:{x:985, y:133, w:263, h:462},
+}};
+let cK = 1, cW = 1, cState = "off", cPlayed = false, cTimers = [];
+
+// 글자별 DOM 요소 생성 (앞 4개 = 원본, 뒤 4개 = 같은 색 복제본이 오른쪽 묶음으로 갈라져 나감)
+const glyphs = CS.letters.map((L, i) => {
+  const el = document.createElement("div"); el.className = "glyph";
+  const cv = document.createElement("canvas"); el.appendChild(cv); cStage.appendChild(el);
+  return { L, el, cv, clone: i >= 4, order: i % 4, fromLeft: i < 2 };   // 빨강·파랑은 왼쪽, 초록·노랑은 오른쪽에서 입장
+});
+
+function lineBox(color) {                 // 라인업 박스를 Contact 장면 좌표로 변환
+  const k = Math.min(CS.w * 0.84 / LINEUP.w, CS.h * 0.96 / LINEUP.h), r = LINEUP.box[color];
+  const ox = (CS.w - LINEUP.w * k) / 2, oy = (CS.h - LINEUP.h * k) / 2;
+  return { x: ox + r.x * k, y: oy + r.y * k, w: r.w * k, h: r.h * k };
+}
+function poseOf(g, st) {
+  const L = g.L; let cx, cy, rot = 0, sx = 1, sy = 1, dx = 0;
+  if (st === "final") { cx = L.x + L.w / 2; cy = L.y + L.h / 2; rot = L.rot || 0; }
+  else {
+    const b = lineBox(L.c); cx = b.x + b.w / 2; cy = b.y + b.h / 2; sx = b.w / L.w; sy = b.h / L.h;
+    if (st === "off" && !g.clone) dx = (g.fromLeft ? -1 : 1) * (cW / cK + CS.w * 0.5);   // 화면 밖 옆쪽
+  }
+  return `translate(${(cx + dx - L.w / 2) * cK}px,${(cy - L.h / 2) * cK}px) rotate(${rot}deg) scale(${sx},${sy})`;
+}
+function drawGlyph(g) {                   // 글자를 박스에 꽉 차게 canvas 로 그림
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(g.L.w * cK)), h = Math.max(1, Math.round(g.L.h * cK));
+  g.el.style.width = w + "px"; g.el.style.height = h + "px";
+  g.cv.width = w * dpr; g.cv.height = h * dpr;
+  const c = g.cv.getContext("2d");
+  c.font = '900 200px "Arial Black", "Helvetica Neue", Impact, sans-serif';
+  c.textAlign = "left"; c.textBaseline = "alphabetic";
+  const m = c.measureText(g.L.ch), abl = m.actualBoundingBoxLeft, asc = m.actualBoundingBoxAscent;
+  c.scale(g.cv.width / (abl + m.actualBoundingBoxRight), g.cv.height / (asc + m.actualBoundingBoxDescent));
+  c.fillStyle = g.L.c; c.fillText(g.L.ch, abl, asc);
+}
+function layoutContact() {                // 히어로 높이 = 화면 − 헤더 − 푸터 (첫 화면에 카피라이트가 보이도록)
+  const hh = Math.max(420, innerHeight - document.querySelector("header").offsetHeight - document.querySelector("footer").offsetHeight);
+  cHero.style.height = hh + "px"; cW = cHero.clientWidth;
+  cK = Math.min(cW * FILL / CS.w, hh * FILL / CS.h);
+  Object.assign(cStage.style, { width: CS.w * cK + "px", height: CS.h * cK + "px", left: (cW - CS.w * cK) / 2 + "px", top: (hh - CS.h * cK) / 2 + "px" });
+  glyphs.forEach(drawGlyph);
+}
+// 상태 적용. o.dur 가 있으면 transition, 없으면 즉시
+function cApply(state, o = {}) {
+  glyphs.forEach(g => {
+    const d = (o.stagger || 0) * g.order;
+    g.el.style.transition = o.dur ? `transform ${o.dur}ms ${o.ease} ${d}ms, opacity 500ms ease ${d}ms` : "none";
+    g.el.style.transform = poseOf(g, state);
+    g.el.style.opacity = (g.clone && state !== "final") ? 0 : 1;
+  });
+  cState = state;
+}
+const cT = (fn, ms) => cTimers.push(setTimeout(fn, ms));
+function cClear() { cTimers.forEach(clearTimeout); cTimers = []; }
+// 텍스트 블록을 페이드 없이 즉시 숨김 (이전 방문의 text-in 상태가 남아 전환 중 잠깐 보이는 문제 방지)
+function cHideText() {
+  cHero.classList.add("instant"); cHero.classList.remove("text-in");
+  void cHero.offsetWidth; cHero.classList.remove("instant");
+}
+function cReset() { cClear(); cPlayed = false; cHideText(); cApply("off"); }
+function cPlay() {
+  cClear(); cPlayed = true;
+  cHideText();
+  cApply("off"); void cHero.offsetWidth;                                                   // 화면 밖에서 시작
+  cT(() => cApply("line",  { dur:800,  ease:"cubic-bezier(.16,.84,.3,1)", stagger:80 }), 40);   // 1) 옆에서 미끄러져 입장
+  cT(() => cApply("final", { dur:1100, ease:"cubic-bezier(.65,0,.25,1)",  stagger:70 }), 1150); // 2) 겹치고 회전하며 대형 구도
+  cT(() => cHero.classList.add("text-in"), 2250);                                          // 3) 텍스트 블록 등장
+}
+function contactEnter() {
+  document.getElementById("cWrap").classList.remove("in");
+  layoutContact(); cPlay();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (current === "contact") glyphs.forEach(drawGlyph); });
+}
+addEventListener("resize", () => { if (current === "contact") { layoutContact(); cApply(cState); } });
+
+// 스크롤: 히어로가 다시 절반 이상 보이면 재생 / 완전히 벗어나면 초기화(재진입 시 다시 재생). 폼은 스크롤 시 부드럽게 등장
+new IntersectionObserver(([e]) => {
+  if (current !== "contact") return;
+  if (e.intersectionRatio >= 0.5 && !cPlayed) cPlay();
+  else if (e.intersectionRatio === 0 && cPlayed) cReset();
+}, { threshold: [0, 0.5] }).observe(cHero);
+new IntersectionObserver(([e]) => { if (e.isIntersecting) document.getElementById("cWrap").classList.add("in"); }, { threshold: 0.12 })
+  .observe(document.getElementById("cWrap"));
+
+// 문의 폼 제출: (1) FORM_ENDPOINT 가 있으면 전송 (2) 없으면 클립보드 복사 + 메일 앱 열기
+document.getElementById("cf").addEventListener("submit", async e => {
+  e.preventDefault();
+  const form = e.target, btn = form.querySelector(".submit"), msg = document.getElementById("formMsg");
+  const d = Object.fromEntries(new FormData(form));
+  const text = `Name: ${d.name}\nEmail: ${d.email}\n\n${d.message}`;
+  if (FORM_ENDPOINT) {
+    btn.disabled = true; msg.textContent = "보내는 중...";
+    try {
+      const r = await fetch(FORM_ENDPOINT, { method:"POST", headers:{ "Content-Type":"application/json", "Accept":"application/json" }, body:JSON.stringify(d) });
+      if (!r.ok) throw new Error(r.status);
+      msg.textContent = "문의가 전송되었어요. 감사합니다! 곧 답장드릴게요."; form.reset();
+    } catch { msg.textContent = `전송에 실패했어요. ${CONTACT_EMAIL} 로 직접 보내주세요.`; }
+    btn.disabled = false; return;
+  }
+  let copied = false;
+  try { await navigator.clipboard.writeText(text); copied = true; } catch {}
+  msg.textContent = `메일 앱을 열었어요.${copied ? " 내용은 클립보드에도 복사해 두었어요." : ""} 열리지 않으면 ${CONTACT_EMAIL} 로 보내주세요.`;
+  location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("[OZMO] " + d.name)}&body=${encodeURIComponent(text)}`;
+});
+
+/* =====================================================
+   8c. 맨 위로 가기 버튼 (works 공통): 조금 스크롤하면 나타나고, 클릭하면 부드럽게 최상단으로
+   ===================================================== */
+const toTop = document.getElementById("toTop");
+const updateToTop = () => toTop.classList.toggle("show", current in WORK_ROUTES && window.scrollY > 320);
+toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+addEventListener("scroll", updateToTop, { passive: true });
+
+/* =====================================================
+   8d. 작업물 상세 뷰 (Behance 스타일) + 세부 이미지 추가 + JSON 내보내기
+   ===================================================== */
+const detail = document.getElementById("detail"), dList = document.getElementById("dList");
+const dMsg = document.getElementById("dMsg");
+let detailProject = null, detailOpener = null;
+dList.style.gap = DETAIL_IMAGE_GAP + "px";
+document.getElementById("dAdd").hidden = !ENABLE_LOCAL_TEST_UI;
+
+// 이미지가 화면에 들어올 때 부드럽게 나타남
+const detailIO = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) { e.target.classList.add("in"); detailIO.unobserve(e.target); }
+}), { root: detail, threshold: 0.06 });
+
+// 세로 이미지 리스트 렌더링: detailImages 가 비어 있으면 대표 image 한 장
+function renderDetailImages() {
+  const p = detailProject; if (!p) return;
+  const route = Object.keys(WORK_ROUTES).find(k => WORK_ROUTES[k] === p.category);
+  const gallery = !POSTER_LAYOUT_ROUTES.includes(route);
+  const single = !(p.detailImages && p.detailImages.length);
+  const items = single ? [{ src: p.image, caption: "" }] : p.detailImages;
+  dList.innerHTML = "";
+  items.forEach((d, i) => {
+    const fig = document.createElement("figure"), img = new Image();
+    const ph = single ? placeholder(p, 0, gallery) : placeholder(p, i, true);   // 세부 이미지의 빈 칸은 회색 가로형
+    img.alt = d.caption || `${p.title} ${i + 1}`; img.decoding = "async"; img.loading = i < 2 ? "eager" : "lazy";
+    img.onerror = () => { img.onerror = null; img.src = ph; };
+    img.src = d.src || ph;
+    fig.appendChild(img);
+    if (d.caption) { const c = document.createElement("figcaption"); c.textContent = d.caption; fig.appendChild(c); }
+    dList.appendChild(fig); detailIO.observe(fig);
+  });
+}
+function openDetail(p, opener) {
+  detailProject = p; detailOpener = opener || null;
+  document.getElementById("dTitle").textContent = p.title;
+  document.getElementById("dMeta").textContent = [p.year, p.category].filter(Boolean).join("  ·  ");
+  document.getElementById("dDesc").textContent = p.description || "";
+  document.getElementById("dBackLabel").textContent = p.category || "Back";
+  dMsg.textContent = "";
+  renderDetailImages();
+  detail.scrollTop = 0;
+  detail.classList.add("open"); detail.setAttribute("aria-hidden", "false");
+  document.body.classList.add("detail-open");
+  document.getElementById("dBack").focus({ preventScroll: true });
+}
+function closeDetail(instant) {
+  if (!detail.classList.contains("open")) return;
+  if (instant) detail.style.transition = "none";
+  detail.classList.remove("open"); detail.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("detail-open");
+  if (instant) { void detail.offsetWidth; detail.style.transition = ""; }
+  else if (detailOpener) detailOpener.focus({ preventScroll: true });
+  detailProject = null;
+}
+document.getElementById("dBack").onclick = () => closeDetail();
+addEventListener("keydown", e => { if (e.key === "Escape") closeDetail(); });
+
+// 세부 이미지 추가: 파일 선택(여러 장) 또는 URL → 세로 리스트 끝에 붙임
+document.getElementById("dAddBtn").onclick = () => {
+  const p = detailProject; if (!p) return;
+  const fileEl = document.getElementById("dFile"), urlEl = document.getElementById("dUrl"), capEl = document.getElementById("dCap");
+  const files = [...fileEl.files], url = urlEl.value.trim(), caption = capEl.value.trim();
+  if (!files.length && !url) { dMsg.textContent = "이미지를 선택하거나 URL 을 입력하세요."; return; }
+  // 처음 추가할 때는 대표 이미지를 첫 번째 세부 이미지로 옮겨 둠
+  if (!(p.detailImages && p.detailImages.length)) p.detailImages = p.image ? [{ src: p.image, caption: "", _file: p._file }] : [];
+  const before = p.detailImages.length;
+  files.forEach(f => p.detailImages.push({ src: URL.createObjectURL(f), caption, _file: f.name }));
+  if (url) p.detailImages.push({ src: url, caption });
+  fileEl.value = urlEl.value = capEl.value = "";
+  renderDetailImages();
+  const fig = dList.children[before];
+  if (fig) setTimeout(() => fig.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  dMsg.textContent = `${p.detailImages.length - before}장 추가됨 — 'PROJECTS JSON 복사'로 저장하세요.`;
+};
+document.getElementById("dCopy").onclick = e => copyJSON(e.target);
+
+// 전체 PROJECTS → JSON. 업로드한 파일(blob)은 EXPORT_IMAGE_DIR + 파일명으로 바꿔 코드에 붙여넣을 수 있게 함
+function exportJSON() {
+  const path = (src, file) => file ? EXPORT_IMAGE_DIR + file : src;
+  return JSON.stringify(PROJECTS.map(p => {
+    const { _file, detailImages, ...rest } = p;
+    const o = { ...rest, image: path(p.image, _file) };
+    if (detailImages && detailImages.length) o.detailImages = detailImages.map(d => ({ src: path(d.src, d._file), caption: d.caption || "" }));
+    return o;
+  }), null, 2);
+}
+async function copyJSON(btn) {
+  const label = btn.dataset.label || (btn.dataset.label = btn.textContent), json = exportJSON();
+  let ok = false;
+  try { await navigator.clipboard.writeText(json); ok = true; }
+  catch { const t = document.createElement("textarea"); t.value = json; t.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(t); t.select(); try { ok = document.execCommand("copy"); } catch {} t.remove(); }
+  if (!ok) console.log(json);
+  btn.textContent = ok ? "복사됨 ✓" : "콘솔(F12)에 출력됨";
+  setTimeout(() => btn.textContent = label, 1800);
+}
+
+/* =====================================================
+   9. 패널 / 이미지 / 초기화
+   ===================================================== */
+function loadImage(src) {
+  const img = new Image();
+  img.onload = () => { sourceImage = img; buildDots(); };
+  img.onerror = () => { sourceImage = null; buildDots(); };
+  img.src = src;
+}
+if (IMAGE_SRC) loadImage(IMAGE_SRC);
+document.getElementById("file").addEventListener("change", e => { const f = e.target.files[0]; if (f) loadImage(URL.createObjectURL(f)); });
+document.getElementById("reset").addEventListener("click", () => { sourceImage = null; document.getElementById("file").value = ""; buildDots(); });
+
+Object.keys(P).forEach(key => {
+  const input = document.getElementById(key), out = document.querySelector(`output[data-for="${key}"]`);
+  input.addEventListener("input", () => { P[key] = parseFloat(input.value); out.textContent = input.value; if (key === "gap") buildDots(); });
+  out.textContent = input.value;
+});
+document.getElementById("panel").open = false;
+
+// 첫 화면: URL 해시(#contact, #poster ...)에 맞춰 바로 표시
+const first = location.hash.slice(1);
+show(validRoute(first) ? first : "home");
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
